@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Rumki's Magical Garden — High Quality</title>
+<style>
+  :root{
+    --bg1: #fbf9ff;
+    --bg2: #e8fbff;
+    --panel: rgba(255,255,255,0.96);
+    --accent: #2f9e63;
+    --muted: #64707a;
+    --glass: rgba(255,255,255,0.6);
+  }
+  html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial; background:linear-gradient(180deg, var(--bg1), var(--bg2)); -webkit-font-smoothing:antialiased; color:#0b3b33}
+  .stage{
+    max-width:1120px;margin:28px auto;padding:20px;border-radius:18px;background:var(--panel);
+    box-shadow: 0 30px 60px rgba(20,30,40,0.08), inset 0 1px 0 rgba(255,255,255,0.6); position:relative;
+  }
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header h1{font-size:20px;margin:0;letter-spacing:0.2px}
+  header p{margin:0;color:var(--muted);font-size:13px}
+
+  .controls{display:flex;gap:10px;align-items:center;margin-top:14px}
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:12px;border:none;cursor:pointer;font-weight:700;
+    box-shadow:0 8px 24px rgba(20,30,40,0.06); transition:transform .16s ease, box-shadow .16s;
+    background:linear-gradient(180deg,#ffffff, #f6f7fb);
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:linear-gradient(180deg,#b7f0c9,#3ec67d);color:#04341d}
+  .btn.water{background:linear-gradient(180deg,#d9f3ff,#6ec0e6);color:#04394a}
+  .btn.butter{background:linear-gradient(180deg,#fff1b8,#ffbf7a);color:#4b2e00}
+  .btn.seed{background:linear-gradient(180deg,#e9e0ff,#c7a8ff);color:#2b0047}
+  .btn.ghost{background:transparent;border:1px solid rgba(0,0,0,0.06)}
+
+  .hud{margin-left:auto;font-weight:800;color:#0b4a3e;display:flex;gap:14px;align-items:center}
+  .hud .stat{background:rgba(255,255,255,0.9);padding:8px 12px;border-radius:10px;box-shadow:0 8px 20px rgba(20,30,40,0.04)}
+
+  .garden-wrap{margin-top:16px;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#f7fff8,#effffb);border:1px solid rgba(0,0,0,0.03);position:relative;padding:18px;min-height:520px}
+  .garden{position:relative;height:460px;border-radius:10px;overflow:hidden;background:linear-gradient(180deg,#e9fff2,#f6fff8);box-shadow:inset 0 20px 60px rgba(0,0,0,0.03)}
+  .soil{position:absolute;left:0;right:0;bottom:0;height:22%;background:linear-gradient(180deg,#7a4f36,#5a3623);box-shadow:inset 0 12px 36px rgba(0,0,0,0.12);border-top-left-radius:10px;border-top-right-radius:10px}
+
+  /* Flowers — use crisp SVG */
+  .flowers{position:absolute;inset:0;pointer-events:none}
+  .flower{position:absolute;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 10px 18px rgba(10,20,30,0.12));transition:transform .35s cubic-bezier(.2,.9,.3,1), left .8s ease, top .8s ease, opacity .28s}
+  .flower svg{display:block;}
+
+  /* Butterflies & bees */
+  .butter{position:absolute;width:76px;height:64px;pointer-events:auto;will-change:transform}
+  .bee{position:absolute;width:46px;height:36px;pointer-events:none;will-change:transform}
+
+  /* clouds */
+  .cloud{position:absolute;padding:10px 14px;background:linear-gradient(180deg,#fff,#f8fffd);border-radius:999px;box-shadow:0 14px 30px rgba(0,0,0,0.08);font-weight:700;color:#0a4a3c;opacity:0;transform:translateY(8px);transition:all .36s}
+
+  /* final card */
+  .final{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .final .card{width:84%;max-width:760px;background:#fff;border-radius:14px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,0.16);transform:scale(.96);opacity:0;transition:all .6s}
+  .final .card.show{transform:scale(1);opacity:1;pointer-events:auto}
+  .final h2{margin:0;color:#0b4a3e}
+  .final p{margin-top:8px;color:#334}
+
+  .footer-hint{display:flex;justify-content:space-between;margin-top:12px}
+  .hint-pill{background:rgba(255,255,255,0.95);padding:8px 12px;border-radius:999px;box-shadow:0 8px 20px rgba(0,0,0,0.06);font-weight:700}
+
+  canvas.confetti{position:absolute;left:0;top:0;pointer-events:none;z-index:30}
+
+  @media (max-width:820px){ .garden{height:360px} .flowers .flower svg{width:64px;height:64px} }
+  @media (max-width:520px){
+    header{flex-direction:column;align-items:flex-start;gap:6px}
+    .controls{flex-wrap:wrap}
+    .garden{height:320px}
+  }
+</style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <header>
+      <div><h1>Rumki's Magical Garden</h1><p>friendly playground — plant, water, summon, discover</p></div>
+      <div class="hud">
+        <div class="stat">Level <span id="lvl">0</span></div>
+        <div class="stat">Flowers <span id="count">0</span></div>
+      </div>
+    </header>
+
+    <div class="controls">
+      <button class="btn primary" id="plantBtn" title="Plant (P)">🌱 Plant a Flower</button>
+      <button class="btn water" id="waterBtn" title="Water (W)">💧 Water</button>
+      <button class="btn butter" id="butterBtn" title="Butterflies (B)">🦋 Butterflies</button>
+      <button class="btn seed" id="seedBtn" title="Mystery Seed (S)">✨ Mystery Seed</button>
+      <button class="btn ghost" id="resetBtn" title="Reset">♻️ Reset</button>
+      <div style="flex:1"></div>
+    </div>
+
+    <div class="garden-wrap">
+      <div class="garden" id="garden" aria-label="Interactive garden">
+        <div class="flowers" id="flowers" aria-hidden="false"></div>
+        <div class="soil"></div>
+        <div id="cloudLayer" aria-hidden="true"></div>
+        <div id="beeLayer" aria-hidden="true"></div>
+      </div>
+      <div class="footer-hint">
+        <div class="hint-pill">Tip: Press <b>P</b> to plant, <b>W</b> to water, <b>B</b> for butterflies</div>
+        <div class="hint-pill">Try the mystery seed — it's a nice surprise</div>
+      </div>
+    </div>
+
+    <div class="final" id="final">
+      <div class="card" id="finalCard">
+        <h2>Nice garden!</h2>
+        <p id="finalText">A little garden built by you — enjoy!</p>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* High-quality Magical Garden - single-file
+   - crisp SVG flowers, smooth animations, confetti, bees, balloons
+   - MAX 5 flowers, full reset, high-DPI confetti canvas */
+
+const garden = document.getElementById('garden');
+const flowersEl = document.getElementById('flowers');
+const plantBtn = document.getElementById('plantBtn');
+const waterBtn = document.getElementById('waterBtn');
+const butterBtn = document.getElementById('butterBtn');
+const seedBtn = document.getElementById('seedBtn');
+const resetBtn = document.getElementById('resetBtn');
+const cloudLayer = document.getElementById('cloudLayer');
+const beeLayer = document.getElementById('beeLayer');
+const countEl = document.getElementById('count');
+const levelEl = document.getElementById('lvl');
+const finalCard = document.getElementById('finalCard');
+
+let planted = [];
+let flowers = 0;
+let level = 0;
+let secret = false;
+const MAX_FLOWERS = 5;
+
+// Confetti
+let confCanvas=null, confCtx=null, parts=[], confRun=false;
+
+// audio
+let audioCtx = null;
+function ensureAudio(){ if(!audioCtx){ try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ audioCtx = null; } } }
+function popSound(){ if(!audioCtx) return; const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sine'; o.frequency.value=880; o.connect(g); g.connect(audioCtx.destination); g.gain.value=.06; o.start(); setTimeout(()=>{ g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.06); o.stop(audioCtx.currentTime+0.07); }, 60); }
+function chime(){ if(!audioCtx) return; const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='triangle'; o.frequency.value=600; o.connect(g); g.connect(audioCtx.destination); g.gain.value=.045; o.start(); setTimeout(()=>{ o.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime+0.35); },0); setTimeout(()=>{ g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.5); o.stop(audioCtx.currentTime+0.52); },520); }
+
+// utils
+const rand = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const pick = arr => arr[rand(0,arr.length-1)];
+
+// flower definitions (more detailed gradients)
+const types = [
+  {name:'daisy', petals:8, colors:['#fff','#fff5d6','#fff0e6']},
+  {name:'tulip', petals:6, colors:['#ff8ab0','#ffb07a','#ffd47a']},
+  {name:'sun', petals:12, colors:['#ffd54a','#ffd97a','#fff6b2']},
+  {name:'poppy', petals:9, colors:['#ff6b6b','#ff9ab8','#ffd3ff']},
+  {name:'bluebell', petals:7, colors:['#9fdfff','#7ad0ff','#cfe8ff']}
+];
+
+function updateHUD(){ countEl.textContent = flowers; levelEl.textContent = level; }
+
+// crisp confetti setup
+function initConfetti(){
+  if(confCanvas) return;
+  confCanvas = document.createElement('canvas');
+  confCanvas.className = 'confetti';
+  garden.appendChild(confCanvas);
+  confCtx = confCanvas.getContext('2d');
+  resizeConfetti();
+  window.addEventListener('resize', resizeConfetti);
+}
+function resizeConfetti(){
+  if(!confCanvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  confCanvas.width = Math.floor(garden.clientWidth * dpr);
+  confCanvas.height = Math.floor(garden.clientHeight * dpr);
+  confCanvas.style.width = garden.clientWidth + 'px';
+  confCanvas.style.height = garden.clientHeight + 'px';
+  confCtx.setTransform(dpr,0,0,dpr,0,0);
+}
+function Part(){ this.x = Math.random()*garden.clientWidth; this.y = -10 - Math.random()*80; this.w = rand(6,12); this.h = this.w*1.2; this.c = `hsl(${rand(0,360)}deg 80% 60%)`; this.vy = Math.random()*3+1.5; this.vx = Math.random()*1.2-0.6; this.rot = Math.random()*360; this.spin = Math.random()*6-3; }
+Part.prototype.update = function(){ this.y += this.vy; this.x += this.vx; this.rot += this.spin; if(this.y > garden.clientHeight + 40){ this.y = -20; this.x = Math.random()*garden.clientWidth; } }
+Part.prototype.draw = function(){ confCtx.save(); confCtx.translate(this.x,this.y); confCtx.rotate(this.rot*Math.PI/180); confCtx.fillStyle = this.c; confCtx.fillRect(-this.w/2,-this.h/2,this.w,this.h); confCtx.restore(); }
+function burstConfetti(n=80){ initConfetti(); for(let i=0;i<n;i++) parts.push(new Part()); if(!confRun) startConfetti(); }
+function startConfetti(){ confRun = true; function loop(){ if(!confRun){ confCtx.clearRect(0,0,confCanvas.width,confCanvas.height); return; } confCtx.clearRect(0,0,confCanvas.width,confCanvas.height); parts.forEach(p=>{ p.update(); p.draw(); }); if(parts.length > 1200) parts.splice(0, parts.length-600); requestAnimationFrame(loop); } requestAnimationFrame(loop); }
+function stopConfetti(){ confRun = false; parts = []; if(confCtx) confCtx.clearRect(0,0,confCanvas.width,confCanvas.height); if(confCanvas){ confCanvas.remove(); confCanvas = null; confCtx = null; } }
+
+// balloons
+function launchBalloons(n=8){
+  for(let i=0;i<n;i++){
+    const d = document.createElement('div'); d.className='balloon'; d.style.position='absolute'; d.style.bottom='-120px';
+    d.style.left = rand(20, garden.clientWidth-80) + 'px';
+    const hue = rand(0,360); d.innerHTML = `<svg viewBox="0 0 80 120" width="60" height="90"><defs><linearGradient id="g${Math.random()}" x1="0" x2="1"><stop offset="0" stop-color="hsl(${hue} 90% 70%)"/><stop offset="1" stop-color="hsl(${(hue+40)%360} 80% 60%)"/></linearGradient></defs><ellipse cx="40" cy="40" rx="32" ry="40" fill="url(#g${Math.random()})"/><path d="M40 80 v20" stroke="rgba(0,0,0,0.12)" stroke-width="2" /></svg>`;
+    garden.appendChild(d);
+    d.style.transition = `transform ${rand(4200,8200)}ms cubic-bezier(.2,.9,.3,1), opacity 800ms`;
+    setTimeout(()=>{ d.style.transform = `translateY(-${rand(420,980)}px) rotate(${rand(-20,20)}deg)`; d.style.opacity = 1; }, rand(80,400));
+    setTimeout(()=>{ try{ d.remove(); }catch(e){} }, 10000);
+  }
+}
+
+// rain
+function spawnRain(drops=18){
+  for(let i=0;i<drops;i++){
+    const r = document.createElement('div'); r.className='rain-drop'; r.style.position='absolute'; r.style.left = rand(20,garden.clientWidth-20)+'px'; r.style.top = '-20px'; r.style.width='2px'; r.style.height='18px'; r.style.background='rgba(10,80,140,0.6)'; garden.appendChild(r);
+    r.style.transition = `transform ${rand(600,1100)}ms linear, opacity 700ms`; setTimeout(()=>{ r.style.transform = `translateY(${garden.clientHeight + 120}px)`; r.style.opacity = 0; }, rand(40,220));
+    setTimeout(()=>{ try{ r.remove(); }catch(e){} }, 1400);
+  }
+}
+
+// butterflies
+function summonButterflies(n=4){
+  for(let i=0;i<n;i++){
+    const b = document.createElement('div'); b.className='butter'; b.innerHTML = butterflySVG(); garden.appendChild(b);
+    b.style.left = rand(40, garden.clientWidth-120) + 'px'; b.style.top = rand(40, garden.clientHeight-200) + 'px';
+    animateButterfly(b);
+    setTimeout(()=>{ try{ b.remove(); }catch(e){} }, 9000 + rand(0,3000));
+  }
+}
+function butterflySVG(){ return `<svg viewBox="0 0 64 52" width="76" height="64"><g transform="translate(32,26)"><ellipse rx="16" ry="20" fill="#ffd1f0" transform="rotate(-20)"/><ellipse rx="16" ry="20" fill="#c8f0ff" transform="rotate(20)"/><circle r="4" fill="#333"/></g></svg>`; }
+function animateButterfly(el){
+  const startX = parseFloat(el.style.left); const startY = parseFloat(el.style.top); let t=0;
+  function step(){ t += 0.02 + Math.random()*0.03; const x = startX + Math.sin(t*2.1)*80 + Math.cos(t*0.7)*22; const y = startY + Math.cos(t*1.5)*36; el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.transform = `rotate(${Math.sin(t)*20}deg)`; if(document.body.contains(el)) requestAnimationFrame(step); }
+  requestAnimationFrame(step);
+}
+
+// bees with gentle pointer follow
+let bees = []; let pointer = {x:null,y:null};
+function spawnBees(n=3){
+  for(let i=0;i<n;i++){
+    const bee = document.createElement('div'); bee.className='bee'; bee.innerHTML = beeSVG(); beeLayer.appendChild(bee); bees.push(bee);
+    bee.style.left = rand(40,garden.clientWidth-60) + 'px'; bee.style.top = rand(40,garden.clientHeight-220) + 'px';
+  }
+  followPointer(true);
+}
+function beeSVG(){ return `<svg viewBox="0 0 64 48" width="46" height="36"><g><ellipse rx="12" ry="10" cx="18" cy="24" fill="#ffd86b"/><rect x="24" y="14" width="22" height="20" rx="10" fill="#222"/><ellipse rx="6" ry="6" cx="8" cy="24" fill="#fff"/></g></svg>`; }
+function followPointer(enable){
+  if(!enable) return;
+  function loop(){
+    bees.forEach(bee=>{
+      const bx = parseFloat(bee.style.left || 0), by = parseFloat(bee.style.top || 0);
+      const tx = (pointer.x !== null ? pointer.x : bx + rand(-40,40));
+      const ty = (pointer.y !== null ? pointer.y : by + rand(-40,40));
+      const nx = bx + (tx - bx) * 0.08 + rand(-3,3);
+      const ny = by + (ty - by) * 0.08 + rand(-3,3);
+      bee.style.left = nx + 'px'; bee.style.top = ny + 'px'; bee.style.transform = `rotate(${(nx-bx)*0.6}deg)`;
+    });
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+document.addEventListener('pointermove', e=>{ pointer.x = e.clientX - garden.getBoundingClientRect().left; pointer.y = e.clientY - garden.getBoundingClientRect().top; });
+
+// flower svg generator
+function flowerSVG(petals, color, size=1, special=false){
+  const scale = 0.8 + size*0.4;
+  let petalsSVG='';
+  for(let i=0;i<petals;i++){
+    const angle = (360/petals)*i;
+    petalsSVG += `<ellipse rx="${12*scale}" ry="${24*scale}" cx="50" cy="16" fill="${color}" transform="rotate(${angle} 50 50)"/>`;
+  }
+  const center = `<circle cx="50" cy="50" r="${10*scale}" fill="${special? '#ffd28a':'#fff5a8'}" stroke="#f0b24a" stroke-width="${1.2*scale}"/>`;
+  return `<svg viewBox="0 0 100 100" width="${90*scale}" height="${90*scale}" style="display:block">${petalsSVG}${center}</svg>`;
+}
+
+// planting logic
+function plantFlower(xpct=null, ypct=null, type=null, size=1, special=false){
+  if(flowers >= MAX_FLOWERS) return null;
+  ensureAudio(); popSound();
+  const t = type || pick(types);
+  const el = document.createElement('div'); el.className='flower';
+  el.dataset.type = t.name;
+  const gw = garden.getBoundingClientRect();
+  if(xpct===null){
+    const mid = gw.width/2;
+    const left = Math.max(26, Math.min(gw.width-110, mid + rand(-240,240)));
+    const top = Math.max(26, Math.min(gw.height-240, gw.height*0.45 + rand(-40,60)));
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+  } else {
+    el.style.left = (xpct*gw.width) + 'px'; el.style.top = (ypct*gw.height) + 'px';
+  }
+  el.innerHTML = flowerSVG(t.petals, pick(t.colors), size, special);
+  flowersEl.appendChild(el); planted.push(el);
+  flowers++; updateHUD();
+  el.style.transform = 'scale(0.2)'; setTimeout(()=> el.style.transform='scale(1)',30);
+  // click to pluck
+  el.addEventListener('click', ()=>{ el.style.opacity=0; setTimeout(()=>{ try{ el.remove(); planted = planted.filter(x=>x!==el); }catch(e){} },420); flowers = Math.max(0, flowers-1); updateHUD(); showCloud("You plucked a flower — gentle now!"); });
+  if(flowers === MAX_FLOWERS) onGardenComplete();
+  return el;
+}
+
+// water
+let waterCount = 0;
+waterBtn.addEventListener('click', ()=>{
+  ensureAudio(); chime(); showCloud("Watering... nice and steady");
+  planted.forEach((f,i)=>{ f.style.transition='transform .5s ease'; f.style.transform='scale(1.06)'; setTimeout(()=>{ try{ f.style.transform='scale(1)'; }catch(e){} },420 + i*20); });
+  waterCount++;
+  if(waterCount > 7){ spawnRain(10); showCloud("A little too enthusiastic — gentle showers!"); waterCount = 0; }
+});
+
+// mystery seed
+seedBtn.addEventListener('click', ()=>{
+  if(secret){ showCloud("Secret already bloomed — enjoy!"); return; }
+  ensureAudio(); secret = true; showCloud("You dropped a mystery seed... something's growing!",2200);
+  setTimeout(()=>{
+    plantFlower(0.5, 0.28, pick(types), 1.6, true);
+    burstConfetti(160); launchBalloons(10); chime();
+    setTimeout(showFinal, 900);
+  }, 1200);
+});
+
+// final actions
+function onGardenComplete(){
+  showCloud("Garden complete — nice work!");
+  const centerX = garden.clientWidth/2, centerY = garden.clientHeight*0.45;
+  planted.forEach((el,i)=>{ el.style.transition='left .8s ease, top .8s ease, transform .6s ease'; el.style.zIndex = 400 + i; el.style.left = (centerX - 40 + (i-2)*48) + 'px'; el.style.top = (centerY - 20 + Math.abs(i-2)*14) + 'px'; el.style.transform = 'scale(1.12)'; });
+  burstConfetti(220); launchBalloons(12); spawnBees(5); chime();
+  setTimeout(showFinal, 900);
+}
+function showFinal(){ document.getElementById('finalCard').classList.add('show'); document.getElementById('finalText').textContent = "A little garden built by you. Enjoy Rumki!"; }
+
+// reset - FULL cleanup
+resetBtn.addEventListener('click', fullReset);
+function fullReset(){
+  // remove flowers & clear arrays
+  planted.forEach(e=>{ try{ e.remove(); }catch(e){} });
+  planted = []; flowers = 0; level = 0; secret = false; waterCount = 0;
+  // remove butterflies, bees, balloons, rain, clouds
+  Array.from(document.querySelectorAll('.butter')).forEach(n=>n.remove());
+  Array.from(document.querySelectorAll('.bee')).forEach(n=>n.remove());
+  Array.from(document.querySelectorAll('.balloon')).forEach(n=>n.remove());
+  Array.from(document.querySelectorAll('.rain-drop')).forEach(n=>n.remove());
+  Array.from(document.querySelectorAll('.cloud')).forEach(n=>n.remove());
+  // confetti stop
+  stopConfetti();
+  // reset final card
+  document.getElementById('finalCard').classList.remove('show');
+  // re-enable controls
+  plantBtn.disabled = false; plantBtn.textContent = '🌱 Plant a Flower' || 'Plant a Flower';
+  // HUD reset
+  updateHUD();
+}
+
+// keyboard shortcuts
+document.addEventListener('keydown', e=>{
+  if(e.key==='p' || e.key==='P') plantBtn.click();
+  if(e.key==='w' || e.key==='W') waterBtn.click();
+  if(e.key==='b' || e.key==='B') butterBtn.click();
+  if(e.key==='s' || e.key==='S') seedBtn.click();
+});
+
+// button wiring (plant button uses function below)
+plantBtn.addEventListener('click', ()=>{ plantFlower(); if(flowers >= MAX_FLOWERS){ plantBtn.disabled = true; plantBtn.textContent = '🌼 Garden Complete!'; } });
+
+butterBtn.addEventListener('click', ()=>{ summonButterflies(rand(3,6)); });
+
+// helper cloud
+function showCloud(text, time=2400){
+  const c = document.createElement('div'); c.className='cloud'; c.textContent = text; cloudLayer.appendChild(c);
+  const gw = garden.clientWidth; c.style.left = rand(40, Math.max(120, gw-180)) + 'px'; c.style.top = rand(18, 90) + 'px';
+  requestAnimationFrame(()=>{ c.style.opacity = 1; c.style.transform = 'translateY(0)'; });
+  setTimeout(()=>{ c.style.opacity = 0; c.style.transform = 'translateY(8px)'; setTimeout(()=>{ try{ c.remove(); }catch(e){} },420); }, time);
+}
+
+// init confetti and two starter flowers
+(function init(){
+  initConfetti();
+  // plant two starter flowers
+  plantFlower(); plantFlower();
+  updateHUD();
+})();
+
+</script>
+</body>
+</html>
